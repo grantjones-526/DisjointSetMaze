@@ -1,3 +1,4 @@
+package DisjointSetMaze;
 import javax.swing.JFrame;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -43,7 +44,8 @@ public class Maze extends JPanel {
         this.N = n;
 
         // Each cell starts as its own set containing just itself
-        sets      = new ArrayList<>();
+        sets = new ArrayList<>();
+        // cellToSet allows us to find the set of any cell with key = cell ID
         cellToSet = new HashMap<>();
 
         /*
@@ -54,6 +56,7 @@ public class Maze extends JPanel {
         Each cell is its own set created by the for loop below.
         */
 
+        // Creates sets and adds cell ID
         for (int i = 0; i < N * N; i++) {
             Set<Integer> s = new HashSet<>();
             s.add(i);
@@ -61,16 +64,19 @@ public class Maze extends JPanel {
             cellToSet.put(i, s);
         }
 
+        // start with a random side
         String[] sides = {"top", "left"};
         String startSide = sides[new Random().nextInt(2)];
         String endSide;
 
+        // end is on the opposite side from start
         if (startSide == "top") {
             endSide = "bottom";
         } else {
             endSide = "right";
         }
 
+        // random cell on side returns [row, col]
         int[] start = randomCellOnSide(startSide);
         int[] end   = randomCellOnSide(endSide);
         startRow = start[0];  
@@ -78,8 +84,11 @@ public class Maze extends JPanel {
         endRow   = end[0];    
         endCol   = end[1];
 
-        // Build a list of all walls (every pair of adjacent cells)
+        // wallList contains all groups of adjacent cells, i.e. all walls that could potentially be removed
         List<int[]> wallList = new ArrayList<>();
+        // {r1, c1, r2, c2} represents a wall between (r1, c1) and (r2, c2)
+        // i.e. a wall between two adjacent cells in the same row or same column (0, 0, 0, 1) is a wall between (0, 0) and (0, 1)
+        // (1, 2, 2, 2) is a wall between (1, 2) and (2, 2)
         for (int r = 0; r < N; r++) {
             for (int c = 0; c < N; c++) {
                 if (c + 1 < N) wallList.add(new int[]{r, c, r, c + 1}); // wall to the right
@@ -87,7 +96,7 @@ public class Maze extends JPanel {
             }
         }
 
-        // Shuffle so walls are processed in random order
+        // Shuffle so walls are processed in random order — this ensures a random maze each time
         Collections.shuffle(wallList);
         walls   = wallList.toArray(new int[0][]);
         removed = new boolean[walls.length];
@@ -98,15 +107,18 @@ public class Maze extends JPanel {
 
     // Merge the sets of cells a and b. Returns true if they were in different sets.
     boolean union(int a, int b) {
+        // finds set a and b by looking up the cell ID in cellToSet
         Set<Integer> setA = cellToSet.get(a);
         Set<Integer> setB = cellToSet.get(b);
 
-        if (setA == setB) return false;  // already in the same set, do nothing
+        if (setA == setB){
+            return false;  // already in the same set, do nothing
+        } 
 
         // Pour every cell from setB into setA
         for (int cell : setB) {
             setA.add(cell);
-            cellToSet.put(cell, setA);  // each moved cell now points to setA
+            cellToSet.put(cell, setA);  // each moved cell now points to setA (it gets setA ID instead of setB ID)
         }
 
         sets.remove(setB);  // setB no longer exists
@@ -124,6 +136,7 @@ public class Maze extends JPanel {
     // Returns a random cell [row, col] along the given side of the maze
     int[] randomCellOnSide(String side) {
         int i = new Random().nextInt(N);
+        // returns a coordinate on the given side with row or column = i
         switch (side) {
             case "top":    
                 return new int[]{0, i};
@@ -153,6 +166,7 @@ public class Maze extends JPanel {
         int r2 = wall[2], c2 = wall[3];
 
         // Only remove the wall if the two cells are in different sets
+        // If the cells have 2 different set IDs, we need to merge the sets and update cellToSet for each cell in the merged set
         if (union(cellID(r1, c1), cellID(r2, c2))) {
             removed[wallIndex] = true;
         }
@@ -168,6 +182,8 @@ public class Maze extends JPanel {
 
     // ─── DRAWING ──────────────────────────────────────────────────────────────
 
+    // java.awt processes to display the maze
+    // taken from documentation for JPanel: https://docs.oracle.com/javase/tutorial/uiswing/painting/index.html
     @Override
     protected void paintComponent(Graphics g) {
         super.paintComponent(g);
